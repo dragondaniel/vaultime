@@ -179,9 +179,10 @@ fn missed_entry(game: &Game) -> String {
 }
 
 fn load_missed(file: &Path) -> HashSet<String> {
-    fs::read_to_string(file)
-        .map(|text| text.lines().map(str::to_owned).collect())
-        .unwrap_or_default()
+    let Ok(text) = fs::read_to_string(file) else {
+        return HashSet::new();
+    };
+    text.lines().map(str::to_owned).collect()
 }
 
 /// Losing this file only means the games are searched once more.
