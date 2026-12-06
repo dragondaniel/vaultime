@@ -155,7 +155,7 @@ pub fn has_steamgriddb_key() -> Result<bool, VaultimeError> {
     Ok(secure_storage::load_steamgriddb_key()?.is_some())
 }
 
-/// Keeps the player's SteamGridDB key in the credential store. An empty key
+/// Keeps the player's `SteamGridDB` key in the credential store. An empty key
 /// removes it.
 #[tauri::command]
 pub fn set_steamgriddb_key(key: String) -> Result<(), VaultimeError> {

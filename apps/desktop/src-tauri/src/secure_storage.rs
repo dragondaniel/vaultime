@@ -29,7 +29,7 @@ const ACCOUNT_KEY_ACCOUNT_PREFIX: &str = "cloud-account-key:";
 const SERVER_CERTIFICATE_ACCOUNT_PREFIX: &str = "cloud-server-certificate:";
 /// This install's static key for pairings over the network at home.
 const PAIRING_KEY_ACCOUNT: &str = "pairing-key";
-/// The player's own SteamGridDB key, for covers fetched on request.
+/// The player's own `SteamGridDB` key, for covers fetched on request.
 const STEAMGRIDDB_KEY_ACCOUNT: &str = "steamgriddb-key";
 /// Written and deleted again to see that the store takes writes.
 const WRITE_CHECK_ACCOUNT: &str = "write-check";

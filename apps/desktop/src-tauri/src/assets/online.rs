@@ -3,9 +3,9 @@
 
 //! Online covers, fetched only when the player presses the button in the
 //! settings. A game with no image gets one from the web: Steam's image servers
-//! for a Steam game, then SteamGridDB by title for everything else. Games that
+//! for a Steam game, then `SteamGridDB` by title for everything else. Games that
 //! already have an image are left alone. Only the game's title (or Steam app
-//! id) leaves the PC. SteamGridDB needs the player's free API key, which sits
+//! id) leaves the PC. `SteamGridDB` needs the player's free API key, which sits
 //! in the system's credential store.
 
 use std::collections::HashSet;
@@ -43,7 +43,7 @@ const MAX_SEARCHES_PER_RUN: u32 = 40;
 const STEAM_CDN: &str = "https://cdn.cloudflare.steamstatic.com/steam/apps";
 const SGDB_API: &str = "https://www.steamgriddb.com/api/v2";
 const TEMP_FOLDER: &str = "online-tmp";
-/// Games SteamGridDB had no cover for, one `id<TAB>title` per line.
+/// Games `SteamGridDB` had no cover for, one `id<TAB>title` per line.
 const MISSED_FILE: &str = "online-covers-missed.txt";
 
 fn asset_error(context: &str, error: impl std::fmt::Display) -> VaultimeError {
@@ -54,7 +54,7 @@ fn asset_error(context: &str, error: impl std::fmt::Display) -> VaultimeError {
 enum Outcome {
     /// A cover was added.
     Added,
-    /// Steam and SteamGridDB were asked and have none.
+    /// Steam and `SteamGridDB` were asked and have none.
     NotFound,
     /// Not asked: without a key only Steam games can be looked up.
     NeedsKey,
@@ -140,15 +140,16 @@ fn fetch_missing_cover(
     game: &Game,
     key: Option<&str>,
 ) -> Result<Outcome> {
-    let bytes = match steam_cover(client, game) {
-        Some(bytes) => bytes,
-        None => match key {
-            None => return Ok(Outcome::NeedsKey),
-            Some(key) => match sgdb_cover(client, &game.title, key)? {
-                Some(bytes) => bytes,
-                None => return Ok(Outcome::NotFound),
-            },
-        },
+    let bytes = if let Some(bytes) = steam_cover(client, game) {
+        bytes
+    } else {
+        let Some(key) = key else {
+            return Ok(Outcome::NeedsKey);
+        };
+        let Some(bytes) = sgdb_cover(client, &game.title, key)? else {
+            return Ok(Outcome::NotFound);
+        };
+        bytes
     };
 
     // The cover pipeline reads files, so the download goes through a short-lived
@@ -207,7 +208,7 @@ fn steam_cover(client: &Client, game: &Game) -> Option<Vec<u8>> {
         .find_map(|file| download(client, &format!("{STEAM_CDN}/{app_id}/{file}")))
 }
 
-/// Looks the title up on SteamGridDB and takes the first portrait grid.
+/// Looks the title up on `SteamGridDB` and takes the first portrait grid.
 fn sgdb_cover(client: &Client, title: &str, key: &str) -> Result<Option<Vec<u8>>> {
 
     let mut search = Url::parse(&format!("{SGDB_API}/search/autocomplete/"))
@@ -251,7 +252,7 @@ fn get_json(client: &Client, url: &str, key: &str) -> Result<Value> {
         .map_err(|error| asset_error("steamgriddb request", error))
 }
 
-/// Only these hosts over https: SteamGridDB and its image servers, and
+/// Only these hosts over https: `SteamGridDB` and its image servers, and
 /// Steam's image servers.
 fn is_allowed_host(url: &Url) -> bool {
     url.scheme() == "https"
@@ -263,7 +264,7 @@ fn is_allowed_host(url: &Url) -> bool {
 }
 
 fn is_allowed_url(url: &str) -> bool {
-    Url::parse(url).ok().is_some_and(|url| is_allowed_host(&url))
+    Url::parse(url).is_ok_and(|url| is_allowed_host(&url))
 }
 
 /// Downloads one image, or nothing unless every check passes: a plain success
@@ -279,7 +280,7 @@ fn download(client: &Client, url: &str) -> Option<Vec<u8>> {
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .map(|value| value.to_ascii_lowercase());
+        .map(str::to_ascii_lowercase);
     if !is_image_type(content_type.as_deref()) {
         return None;
     }
@@ -306,13 +307,10 @@ fn download(client: &Client, url: &str) -> Option<Vec<u8>> {
 /// An image, or a plain binary download, which image servers sometimes send.
 /// A page, script, JSON or any other type is refused.
 fn is_image_type(content_type: Option<&str>) -> bool {
-    match content_type {
-        None => true,
-        Some(value) => {
-            let value = value.split(';').next().unwrap_or_default().trim();
-            value.starts_with("image/") || value == "application/octet-stream"
-        }
-    }
+    content_type.is_none_or(|value| {
+        let value = value.split(';').next().unwrap_or_default().trim();
+        value.starts_with("image/") || value == "application/octet-stream"
+    })
 }
 
 fn is_png_or_jpeg(bytes: &[u8]) -> bool {
