@@ -11,6 +11,7 @@ import { useLibrary } from "@/features/library/library-context";
 import { useSettings, type SettingsState } from "@/features/settings/settings-context";
 import { AppearanceSection } from "@/features/settings/AppearanceSection";
 import { CloudBackupSection } from "@/features/settings/CloudBackupSection";
+import { CoverArtSection } from "@/features/settings/CoverArtSection";
 import { DetectionSection } from "@/features/settings/DetectionSection";
 import { EarlierPlaytimeSection } from "@/features/settings/EarlierPlaytimeSection";
 import { ExportSection } from "@/features/settings/ExportSection";
@@ -393,6 +394,8 @@ export function SettingsPage() {
         )}
 
         {CAN.trackLive && <DetectionSection diagnostics={diagnostics} platform={platform} />}
+
+        <CoverArtSection onError={setError} />
 
         {CAN.meetOtherPcs && (
           <>

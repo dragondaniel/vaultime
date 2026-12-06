@@ -6,6 +6,7 @@
 pub mod app_icon;
 pub mod art;
 pub mod crop;
+pub mod online;
 pub mod tint;
 
 use std::collections::{HashMap, HashSet};

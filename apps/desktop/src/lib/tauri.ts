@@ -459,6 +459,26 @@ export async function scanGameAssets(gameId: string): Promise<GameAssetView[]> {
   return invoke<GameAssetView[]>("scan_game_assets", { gameId });
 }
 
+/**
+ * Fetches a cover from the web for games that have none, up to a limit per run.
+ * Returns how many got one, how many had no match, which later runs skip unless
+ * `retryMissed`, and how many wait for the next run.
+ */
+export async function fetchMissingCovers(
+  retryMissed = false,
+): Promise<[added: number, notFound: number, waiting: number]> {
+  return invoke<[number, number, number]>("fetch_missing_covers", { retryMissed });
+}
+
+export async function hasSteamgriddbKey(): Promise<boolean> {
+  return invoke<boolean>("has_steamgriddb_key");
+}
+
+/** Keeps the key in the system's credential store. An empty key removes it. */
+export async function setSteamgriddbKey(key: string): Promise<void> {
+  return invoke<void>("set_steamgriddb_key", { key });
+}
+
 export async function openArtworkFile(sourcePath: string): Promise<ArtworkSource> {
   return invoke<ArtworkSource>("open_artwork_file", { sourcePath });
 }

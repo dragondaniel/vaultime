@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Vaultime contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Dependency audit
+
+# Checks the Rust libraries of the app against the public RustSec list of
+# known vulnerabilities. A known vulnerability fails the run.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/src-tauri/Cargo.lock
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - run: cargo install cargo-audit --locked
+      - name: Audit the app
+        working-directory: apps/desktop/src-tauri
+        run: cargo audit

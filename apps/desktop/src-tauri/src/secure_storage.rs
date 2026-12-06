@@ -29,6 +29,8 @@ const ACCOUNT_KEY_ACCOUNT_PREFIX: &str = "cloud-account-key:";
 const SERVER_CERTIFICATE_ACCOUNT_PREFIX: &str = "cloud-server-certificate:";
 /// This install's static key for pairings over the network at home.
 const PAIRING_KEY_ACCOUNT: &str = "pairing-key";
+/// The player's own SteamGridDB key, for covers fetched on request.
+const STEAMGRIDDB_KEY_ACCOUNT: &str = "steamgriddb-key";
 /// Written and deleted again to see that the store takes writes.
 const WRITE_CHECK_ACCOUNT: &str = "write-check";
 
@@ -59,6 +61,18 @@ pub fn load_account_session() -> Result<Option<String>> {
 
 pub fn clear_account_session() -> Result<()> {
     store::delete(ACCOUNT_SESSION_ACCOUNT)
+}
+
+pub fn store_steamgriddb_key(key: &str) -> Result<()> {
+    store::set(STEAMGRIDDB_KEY_ACCOUNT, key)
+}
+
+pub fn load_steamgriddb_key() -> Result<Option<String>> {
+    store::get(STEAMGRIDDB_KEY_ACCOUNT)
+}
+
+pub fn clear_steamgriddb_key() -> Result<()> {
+    store::delete(STEAMGRIDDB_KEY_ACCOUNT)
 }
 
 pub fn store_account_key(account_id: &str, stored: &str) -> Result<()> {

@@ -16,6 +16,7 @@ use crate::db::repo::games::GameLink;
 use crate::db::repo::{annotations, games};
 use crate::error::VaultimeError;
 use crate::library;
+use crate::secure_storage;
 use crate::tracking::engine::{self, FolderMatch};
 
 /// Linked games, other installs here and games of other PCs, with the games
@@ -134,6 +135,36 @@ pub fn scan_game_assets(
     game_id: String,
 ) -> Result<Vec<GameAssetView>, VaultimeError> {
     assets::scan_game_assets(&db, &asset_manager, &game_id)
+}
+
+/// Fetches a cover for every game that has none, on the player's request.
+/// Returns how many games got one, how many had no match and how many wait for
+/// the next run. Games without a match are skipped until `retry_missed` asks
+/// for them again.
+#[tauri::command(async)]
+pub fn fetch_missing_covers(
+    db: State<'_, Arc<Database>>,
+    asset_manager: State<'_, AssetManager>,
+    retry_missed: bool,
+) -> Result<(u32, u32, u32), VaultimeError> {
+    assets::online::fetch_missing_covers(&db, &asset_manager, retry_missed)
+}
+
+#[tauri::command]
+pub fn has_steamgriddb_key() -> Result<bool, VaultimeError> {
+    Ok(secure_storage::load_steamgriddb_key()?.is_some())
+}
+
+/// Keeps the player's SteamGridDB key in the credential store. An empty key
+/// removes it.
+#[tauri::command]
+pub fn set_steamgriddb_key(key: String) -> Result<(), VaultimeError> {
+    let key = key.trim();
+    if key.is_empty() {
+        secure_storage::clear_steamgriddb_key()
+    } else {
+        secure_storage::store_steamgriddb_key(key)
+    }
 }
 
 #[tauri::command(async)]

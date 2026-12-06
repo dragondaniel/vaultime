@@ -785,6 +785,12 @@ mockIPC((cmd, payload) => {
     }
     case "scan_game_assets":
       return gameAssets(String(args.gameId));
+    case "fetch_missing_covers":
+      return [0, 0, 0];
+    case "has_steamgriddb_key":
+      return false;
+    case "set_steamgriddb_key":
+      return null;
     case "set_preferred_game_asset":
       preferredCovers.set(String(args.gameId), String(args.assetId));
       return true;
