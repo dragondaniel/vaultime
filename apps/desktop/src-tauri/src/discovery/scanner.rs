@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use log::info;
 use walkdir::WalkDir;
 
-use crate::constants::DISCOVERY_SCAN_DEPTH;
+use crate::constants::{DISCOVERY_SCAN_DEPTH, SCAN_FOLDERS_MAX, SCAN_FOLDERS_SETTING};
 use crate::db::connection::Database;
+use crate::db::repo::settings;
 use crate::error::Result;
 use crate::paths::path_key;
 
@@ -60,6 +61,45 @@ pub fn scan_folders(db: &Database, paths: &[String]) -> Result<Vec<DiscoveredGam
 
     info!("folder scan found {} candidate(s)", results.len());
     Ok(results)
+}
+
+/// The game folders the player chose, as they saved them. Empty while they
+/// chose none.
+pub fn chosen_folders(db: &Database) -> Result<Vec<String>> {
+    let saved = settings::get_setting(db, SCAN_FOLDERS_SETTING)?;
+    Ok(saved
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default())
+}
+
+/// Saves the game folders the player chose. Blank entries, relative paths and
+/// repeats are dropped, and at most `SCAN_FOLDERS_MAX` are kept. Returns the
+/// list that was saved.
+pub fn save_chosen_folders(db: &Database, folders: &[String]) -> Result<Vec<String>> {
+    let mut keys = HashSet::new();
+    let kept: Vec<String> = folders
+        .iter()
+        .map(|folder| folder.trim().to_owned())
+        .filter(|folder| !folder.is_empty() && Path::new(folder).is_absolute())
+        .filter(|folder| keys.insert(path_key(folder)))
+        .take(SCAN_FOLDERS_MAX)
+        .collect();
+    let text = serde_json::to_string(&kept)
+        .map_err(|error| crate::error::VaultimeError::Invalid(error.to_string()))?;
+    settings::set_setting(db, SCAN_FOLDERS_SETTING, &text)?;
+    Ok(kept)
+}
+
+/// The folders to scan: the ones the player chose, if they chose any, and
+/// else the default ones. Only folders that exist are returned.
+pub fn scan_paths(db: &Database) -> Result<Vec<String>> {
+    let chosen = chosen_folders(db)?;
+    if chosen.is_empty() {
+        return Ok(default_scan_paths());
+    }
+    Ok(existing_folders(
+        chosen.into_iter().map(PathBuf::from).collect(),
+    ))
 }
 
 /// Default folders to scan on this platform. Only existing folders are returned.
@@ -162,6 +202,66 @@ mod tests {
         assert_eq!(
             existing_folders(vec![here.clone(), gone]),
             [here.to_string_lossy().into_owned()]
+        );
+    }
+
+    #[test]
+    fn chosen_folders_are_cleaned_before_they_are_saved() {
+        let db = Database::open_in_memory().unwrap();
+        assert!(chosen_folders(&db).unwrap().is_empty());
+
+        let here = std::env::temp_dir().to_string_lossy().into_owned();
+        let kept = save_chosen_folders(
+            &db,
+            &[
+                format!("  {here}  "),
+                here.clone(),
+                String::new(),
+                "relative/folder".to_owned(),
+            ],
+        )
+        .unwrap();
+        assert_eq!(kept, [here]);
+        assert_eq!(chosen_folders(&db).unwrap(), kept);
+    }
+
+    #[test]
+    fn chosen_folders_replace_the_defaults() {
+        let db = Database::open_in_memory().unwrap();
+        let here = std::env::temp_dir();
+        let gone = here.join(format!("vaultime-gone-{}", uuid::Uuid::new_v4()));
+        save_chosen_folders(
+            &db,
+            &[
+                here.to_string_lossy().into_owned(),
+                gone.to_string_lossy().into_owned(),
+            ],
+        )
+        .unwrap();
+        // The folder that is gone is not scanned, and no default takes its place.
+        assert_eq!(
+            scan_paths(&db).unwrap(),
+            [here.to_string_lossy().into_owned()]
+        );
+
+        save_chosen_folders(&db, &[]).unwrap();
+        assert_eq!(scan_paths(&db).unwrap(), default_scan_paths());
+    }
+
+    #[test]
+    fn no_more_than_the_most_folders_are_kept() {
+        let db = Database::open_in_memory().unwrap();
+        let base = std::env::temp_dir();
+        let many: Vec<String> = (0..SCAN_FOLDERS_MAX + 10)
+            .map(|index| {
+                base.join(format!("games-{index}"))
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(
+            save_chosen_folders(&db, &many).unwrap().len(),
+            SCAN_FOLDERS_MAX
         );
     }
 

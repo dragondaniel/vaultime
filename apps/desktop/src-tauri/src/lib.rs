@@ -285,6 +285,8 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         commands::discovery::discover_steam_games,
         commands::discovery::discover_launcher_games,
         commands::discovery::get_default_scan_paths,
+        commands::discovery::get_scan_folders,
+        commands::discovery::set_scan_folders,
         commands::discovery::import_discovered_games,
         commands::discovery::list_found_games,
         commands::discovery::remember_offered_games,

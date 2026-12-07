@@ -70,7 +70,7 @@ pub struct SeenGame {
 /// that became a game of the library, or is gone from a game folder that is
 /// there, is forgotten.
 pub fn seen_games(db: &Database) -> Result<Vec<SeenGame>> {
-    seen_games_under(db, &scanner::default_scan_paths())
+    seen_games_under(db, &scanner::scan_paths(db)?)
 }
 
 /// `seen_games` with the game folders that are there now. A program missing

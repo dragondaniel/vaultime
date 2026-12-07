@@ -20,7 +20,7 @@ use crate::constants::{POLL_INTERVAL, SEEN_ROOTS_REFRESH, SEEN_RUNNING_FLUSH};
 use crate::db::connection::Database;
 use crate::db::repo::seen;
 use crate::discovery::metadata::{infer_title, is_likely_game_executable};
-use crate::discovery::scanner::default_scan_paths;
+use crate::discovery::scanner::scan_paths;
 use crate::paths::path_key;
 use crate::platform::activity::ActivitySnapshot;
 use crate::platform::process::RunningProcess;
@@ -79,7 +79,8 @@ impl SeenPrograms {
             .roots_read
             .is_none_or(|read| read.elapsed() >= SEEN_ROOTS_REFRESH)
         {
-            let folders: Vec<PathBuf> = default_scan_paths()
+            let folders: Vec<PathBuf> = scan_paths(db)
+                .unwrap_or_default()
                 .into_iter()
                 .map(PathBuf::from)
                 .collect();

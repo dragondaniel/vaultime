@@ -13,6 +13,7 @@ import { AppearanceSection } from "@/features/settings/AppearanceSection";
 import { CloudBackupSection } from "@/features/settings/CloudBackupSection";
 import { CoverArtSection } from "@/features/settings/CoverArtSection";
 import { DetectionSection } from "@/features/settings/DetectionSection";
+import { GameFoldersSection } from "@/features/settings/GameFoldersSection";
 import { EarlierPlaytimeSection } from "@/features/settings/EarlierPlaytimeSection";
 import { ExportSection } from "@/features/settings/ExportSection";
 import { IdleStepper } from "@/features/settings/IdleStepper";
@@ -394,6 +395,8 @@ export function SettingsPage() {
         )}
 
         {CAN.trackLive && <DetectionSection diagnostics={diagnostics} platform={platform} />}
+
+        <GameFoldersSection onError={setError} />
 
         <CoverArtSection onError={setError} />
 

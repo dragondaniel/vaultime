@@ -31,9 +31,27 @@ pub fn discover_steam_games(
     discovery::offer_launcher_games(&db, discovery::steam::discover_steam_games(&db)?)
 }
 
+/// The folders to scan now: the ones the player chose, or else the default
+/// ones. Only folders that exist.
 #[tauri::command(async)]
-pub fn get_default_scan_paths() -> Result<Vec<String>, VaultimeError> {
-    Ok(discovery::scanner::default_scan_paths())
+pub fn get_default_scan_paths(db: State<'_, Arc<Database>>) -> Result<Vec<String>, VaultimeError> {
+    discovery::scanner::scan_paths(&db)
+}
+
+/// The game folders the player chose. Empty while they chose none.
+#[tauri::command(async)]
+pub fn get_scan_folders(db: State<'_, Arc<Database>>) -> Result<Vec<String>, VaultimeError> {
+    discovery::scanner::chosen_folders(&db)
+}
+
+/// Saves the game folders the player chose, and returns the list that was
+/// kept. An empty list brings back the default folders.
+#[tauri::command(async)]
+pub fn set_scan_folders(
+    db: State<'_, Arc<Database>>,
+    folders: Vec<String>,
+) -> Result<Vec<String>, VaultimeError> {
+    discovery::scanner::save_chosen_folders(&db, &folders)
 }
 
 /// Games that launchers other than Steam installed here.

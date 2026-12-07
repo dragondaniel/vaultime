@@ -658,6 +658,10 @@ mockIPC((cmd, payload) => {
         : [];
     case "get_default_scan_paths":
       return ["C:/Games"];
+    case "get_scan_folders":
+      return [];
+    case "set_scan_folders":
+      return Array.isArray(args.folders) ? args.folders : [];
     case "discover_games":
       if (scenario === "fictional") {
         return [

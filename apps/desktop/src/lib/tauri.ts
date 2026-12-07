@@ -837,8 +837,19 @@ export async function discoverSteamGames(): Promise<DiscoveredGame[]> {
   return invoke<DiscoveredGame[]>("discover_steam_games");
 }
 
+/** The folders scanned now: the ones the player chose, or else the default ones. */
 export async function getDefaultScanPaths(): Promise<string[]> {
   return invoke<string[]>("get_default_scan_paths");
+}
+
+/** The game folders the player chose. Empty while they chose none. */
+export async function getScanFolders(): Promise<string[]> {
+  return invoke<string[]>("get_scan_folders");
+}
+
+/** Saves the chosen game folders and returns what was kept. An empty list brings back the defaults. */
+export async function setScanFolders(folders: string[]): Promise<string[]> {
+  return invoke<string[]>("set_scan_folders", { folders });
 }
 
 /** The games the look at start found that are still new. */

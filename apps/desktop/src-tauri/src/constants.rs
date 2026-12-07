@@ -332,6 +332,11 @@ pub const WINDOW_MANAGER_NAME_MAX_WORDS: u32 = 255;
 /// Setting that turns the look for new games at start off with `false`.
 /// Same as `SETTINGS.autoDiscover` in `lib/settings.ts`.
 pub const AUTO_DISCOVER_SETTING: &str = "auto_discover_on_start";
+/// Setting that holds the game folders the player chose, as a JSON list of
+/// paths. While it is empty the default folders are scanned.
+pub const SCAN_FOLDERS_SETTING: &str = "scan_folders";
+/// The most game folders the player can choose.
+pub const SCAN_FOLDERS_MAX: usize = 50;
 /// File in which a distribution package names what brings its updates, like
 /// `the AUR`, below the folder above the program's own. The app then leaves
 /// updates to it.
