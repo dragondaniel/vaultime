@@ -2,29 +2,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { useEffect, useState } from "react";
-import { FolderPlus, Undo2, X } from "lucide-react";
+import { FolderPlus, Search, Undo2, X } from "lucide-react";
 import { PageRow, PageSection } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
+import { DiscoverGamesDialog } from "@/features/library/components/DiscoverGamesDialog";
+import { useLibrary } from "@/features/library/library-context";
 import { openFileDialog } from "@/lib/platform";
 import * as api from "@/lib/tauri";
 import { describeError } from "@/lib/utils";
 
 /**
- * The folders Discover and the look at running programs search for games. While
- * none are chosen, the default game folders of each drive are searched.
+ * The folders Discover and the look at running programs search for games. The
+ * usual game folders of the drives start in the list, and any can be removed.
  */
 export function GameFoldersSection({ onError }: { onError: (message: string | null) => void }) {
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [scanned, setScanned] = useState<string[]>([]);
+  const { refresh } = useLibrary();
+  const [folders, setFolders] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // The folder Discover scans on its own, while its dialog is open.
+  const [scanning, setScanning] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getScanFolders(), api.getDefaultScanPaths()])
-      .then(([own, now]) => {
-        if (cancelled) return;
-        setChosen(own);
-        setScanned(now);
+    api
+      .getScanFolders()
+      .then((shown) => {
+        if (!cancelled) setFolders(shown);
       })
       .catch((error) => onError(describeError(error)));
     return () => {
@@ -32,12 +35,10 @@ export function GameFoldersSection({ onError }: { onError: (message: string | nu
     };
   }, [onError]);
 
-  async function save(next: string[]) {
+  async function change(action: () => Promise<string[]>) {
     setSaving(true);
     try {
-      const kept = await api.setScanFolders(next);
-      setChosen(kept);
-      setScanned(await api.getDefaultScanPaths());
+      setFolders(await action());
     } catch (error) {
       onError(describeError(error));
     } finally {
@@ -48,7 +49,7 @@ export function GameFoldersSection({ onError }: { onError: (message: string | nu
   async function add() {
     try {
       const selected = await openFileDialog({ multiple: false, directory: true, title: "Choose a game folder" });
-      if (typeof selected === "string") await save([...chosen, selected]);
+      if (typeof selected === "string") await change(() => api.setScanFolders([...folders, selected]));
     } catch (error) {
       onError(describeError(error));
     }
@@ -57,30 +58,35 @@ export function GameFoldersSection({ onError }: { onError: (message: string | nu
   return (
     <PageSection
       title="Game folders"
-      description="Where Vaultime looks for games. It never searches the whole computer, only these folders, a few levels deep."
+      description="Where Vaultime looks for games. It never searches the whole computer, only these folders, a few levels deep. The usual game folders of your drives start in the list, and you can remove any you do not need."
     >
-      {chosen.map((folder) => (
-        <PageRow key={folder} label={<span className="font-mono text-fine break-all">{folder}</span>}>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={saving}
-            onClick={() => void save(chosen.filter((entry) => entry !== folder))}
-          >
-            <X className="size-3.5" />
-            Remove
-            <span className="sr-only"> {folder}</span>
-          </Button>
+      {folders.map((folder) => (
+        <PageRow key={folder} label={<span className="break-all font-mono text-xs">{folder}</span>}>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => setScanning(folder)}>
+              <Search className="size-3.5" />
+              Scan
+              <span className="sr-only"> {folder}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={saving}
+              onClick={() => void change(() => api.setScanFolders(folders.filter((entry) => entry !== folder)))}
+            >
+              <X className="size-3.5" />
+              Remove
+              <span className="sr-only"> {folder}</span>
+            </Button>
+          </div>
         </PageRow>
       ))}
       <PageRow
         label="Add a folder"
         hint={
-          chosen.length === 0
-            ? scanned.length === 0
-              ? "None chosen yet. The usual game folders of your drives, like Games or Epic Games, are searched when they exist, and none were found."
-              : `None chosen yet, so the usual game folders are searched: ${scanned.join(", ")}`
-            : "Only the folders above are searched. Remove them all to go back to the usual game folders."
+          folders.length === 0
+            ? "No folders are listed, so nothing is searched. Add one, or restore the usual game folders."
+            : "Vaultime searches only the folders listed above."
         }
       >
         <Button variant="outline" size="sm" disabled={saving} onClick={() => void add()}>
@@ -88,14 +94,23 @@ export function GameFoldersSection({ onError }: { onError: (message: string | nu
           Add folder
         </Button>
       </PageRow>
-      {chosen.length > 0 && (
-        <PageRow label="Back to the defaults" hint="Searches the usual game folders of your drives again.">
-          <Button variant="outline" size="sm" disabled={saving} onClick={() => void save([])}>
-            <Undo2 className="size-3.5" />
-            Use defaults
-          </Button>
-        </PageRow>
-      )}
+      <PageRow
+        label="Usual game folders"
+        hint="Starts again from the common library folders of your drives, like Games or Epic Games, where they exist. Folders you added are removed."
+      >
+        <Button variant="outline" size="sm" disabled={saving} onClick={() => void change(() => api.resetScanFolders())}>
+          <Undo2 className="size-3.5" />
+          Restore
+        </Button>
+      </PageRow>
+      <DiscoverGamesDialog
+        open={scanning !== null}
+        onOpenChange={(open) => {
+          if (!open) setScanning(null);
+        }}
+        onImported={() => void refresh()}
+        folders={scanning === null ? undefined : [scanning]}
+      />
     </PageSection>
   );
 }

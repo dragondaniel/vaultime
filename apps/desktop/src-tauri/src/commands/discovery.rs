@@ -38,20 +38,28 @@ pub fn get_default_scan_paths(db: State<'_, Arc<Database>>) -> Result<Vec<String
     discovery::scanner::scan_paths(&db)
 }
 
-/// The game folders the player chose. Empty while they chose none.
+/// The game folders the settings show: the ones the player saved, or else the
+/// default ones that exist.
 #[tauri::command(async)]
 pub fn get_scan_folders(db: State<'_, Arc<Database>>) -> Result<Vec<String>, VaultimeError> {
-    discovery::scanner::chosen_folders(&db)
+    discovery::scanner::shown_folders(&db)
 }
 
-/// Saves the game folders the player chose, and returns the list that was
-/// kept. An empty list brings back the default folders.
+/// Saves the game folders the player chose, in place of the default ones, and
+/// returns the list that was kept.
 #[tauri::command(async)]
 pub fn set_scan_folders(
     db: State<'_, Arc<Database>>,
     folders: Vec<String>,
 ) -> Result<Vec<String>, VaultimeError> {
     discovery::scanner::save_chosen_folders(&db, &folders)
+}
+
+/// Brings back the default game folders and returns them.
+#[tauri::command(async)]
+pub fn reset_scan_folders(db: State<'_, Arc<Database>>) -> Result<Vec<String>, VaultimeError> {
+    discovery::scanner::reset_chosen_folders(&db)?;
+    discovery::scanner::shown_folders(&db)
 }
 
 /// Games that launchers other than Steam installed here.

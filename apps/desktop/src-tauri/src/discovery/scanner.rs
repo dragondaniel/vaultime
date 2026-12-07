@@ -63,18 +63,18 @@ pub fn scan_folders(db: &Database, paths: &[String]) -> Result<Vec<DiscoveredGam
     Ok(results)
 }
 
-/// The game folders the player chose, as they saved them. Empty while they
-/// chose none.
-pub fn chosen_folders(db: &Database) -> Result<Vec<String>> {
-    let saved = settings::get_setting(db, SCAN_FOLDERS_SETTING)?;
-    Ok(saved
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default())
+/// The game folders the player saved, or none while they never changed them.
+/// An empty list is a choice too: nothing is scanned.
+pub fn chosen_folders(db: &Database) -> Result<Option<Vec<String>>> {
+    let Some(saved) = settings::get_setting(db, SCAN_FOLDERS_SETTING)? else {
+        return Ok(None);
+    };
+    Ok(serde_json::from_str(&saved).ok())
 }
 
-/// Saves the game folders the player chose. Blank entries, relative paths and
-/// repeats are dropped, and at most `SCAN_FOLDERS_MAX` are kept. Returns the
-/// list that was saved.
+/// Saves the game folders the player chose, which take the place of the
+/// default ones. Blank entries, relative paths and repeats are dropped, and at
+/// most `SCAN_FOLDERS_MAX` are kept. Returns the list that was saved.
 pub fn save_chosen_folders(db: &Database, folders: &[String]) -> Result<Vec<String>> {
     let mut keys = HashSet::new();
     let kept: Vec<String> = folders
@@ -90,16 +90,23 @@ pub fn save_chosen_folders(db: &Database, folders: &[String]) -> Result<Vec<Stri
     Ok(kept)
 }
 
-/// The folders to scan: the ones the player chose, if they chose any, and
-/// else the default ones. Only folders that exist are returned.
+/// Brings back the default game folders.
+pub fn reset_chosen_folders(db: &Database) -> Result<()> {
+    settings::set_setting(db, SCAN_FOLDERS_SETTING, "")
+}
+
+/// The folders as the settings show them: the ones the player saved, or else
+/// the default ones that exist.
+pub fn shown_folders(db: &Database) -> Result<Vec<String>> {
+    Ok(chosen_folders(db)?.unwrap_or_else(default_scan_paths))
+}
+
+/// The folders to scan: the ones shown, as far as they exist.
 pub fn scan_paths(db: &Database) -> Result<Vec<String>> {
-    let chosen = chosen_folders(db)?;
-    if chosen.is_empty() {
-        return Ok(default_scan_paths());
-    }
-    Ok(existing_folders(
-        chosen.into_iter().map(PathBuf::from).collect(),
-    ))
+    Ok(match chosen_folders(db)? {
+        None => default_scan_paths(),
+        Some(folders) => existing_folders(folders.into_iter().map(PathBuf::from).collect()),
+    })
 }
 
 /// Default folders to scan on this platform. Only existing folders are returned.
@@ -206,10 +213,16 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_saved_until_the_player_changes_the_folders() {
+        let db = Database::open_in_memory().unwrap();
+        assert_eq!(chosen_folders(&db).unwrap(), None);
+        assert_eq!(scan_paths(&db).unwrap(), default_scan_paths());
+        assert_eq!(shown_folders(&db).unwrap(), default_scan_paths());
+    }
+
+    #[test]
     fn chosen_folders_are_cleaned_before_they_are_saved() {
         let db = Database::open_in_memory().unwrap();
-        assert!(chosen_folders(&db).unwrap().is_empty());
-
         let here = std::env::temp_dir().to_string_lossy().into_owned();
         let kept = save_chosen_folders(
             &db,
@@ -222,29 +235,28 @@ mod tests {
         )
         .unwrap();
         assert_eq!(kept, [here]);
-        assert_eq!(chosen_folders(&db).unwrap(), kept);
+        assert_eq!(chosen_folders(&db).unwrap(), Some(kept));
     }
 
     #[test]
-    fn chosen_folders_replace_the_defaults() {
+    fn chosen_folders_take_the_place_of_the_defaults() {
         let db = Database::open_in_memory().unwrap();
-        let here = std::env::temp_dir();
-        let gone = here.join(format!("vaultime-gone-{}", uuid::Uuid::new_v4()));
-        save_chosen_folders(
-            &db,
-            &[
-                here.to_string_lossy().into_owned(),
-                gone.to_string_lossy().into_owned(),
-            ],
-        )
-        .unwrap();
-        // The folder that is gone is not scanned, and no default takes its place.
-        assert_eq!(
-            scan_paths(&db).unwrap(),
-            [here.to_string_lossy().into_owned()]
-        );
+        let here = std::env::temp_dir().to_string_lossy().into_owned();
+        let gone = std::env::temp_dir()
+            .join(format!("vaultime-gone-{}", uuid::Uuid::new_v4()))
+            .to_string_lossy()
+            .into_owned();
+        save_chosen_folders(&db, &[here.clone(), gone.clone()]).unwrap();
+        // The settings show both, and only the one that exists is scanned.
+        assert_eq!(shown_folders(&db).unwrap(), [here.clone(), gone]);
+        assert_eq!(scan_paths(&db).unwrap(), [here]);
 
+        // Removing every folder is a choice: nothing is scanned.
         save_chosen_folders(&db, &[]).unwrap();
+        assert!(scan_paths(&db).unwrap().is_empty());
+
+        reset_chosen_folders(&db).unwrap();
+        assert_eq!(chosen_folders(&db).unwrap(), None);
         assert_eq!(scan_paths(&db).unwrap(), default_scan_paths());
     }
 

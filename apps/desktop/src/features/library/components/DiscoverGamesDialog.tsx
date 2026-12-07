@@ -45,12 +45,15 @@ export function DiscoverGamesDialog({
   onOpenChange,
   onImported,
   found,
+  folders,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onImported: () => void;
   /** Games the look at start found. The dialog opens with them instead of a scan. */
   found?: NewGames | null;
+  /** Scan only these folders, and read no launcher. */
+  folders?: string[];
 }) {
   const [scanning, setScanning] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -110,9 +113,11 @@ export function DiscoverGamesDialog({
       setApart(new Set());
 
       const [steamResult, launcherResult, folderResult] = await Promise.allSettled([
-        api.discoverSteamGames(),
-        api.discoverLauncherGames(),
-        api.getDefaultScanPaths().then((paths) => (paths.length > 0 ? api.discoverGames(paths) : [])),
+        folders ? Promise.resolve<DiscoveredGame[]>([]) : api.discoverSteamGames(),
+        folders ? Promise.resolve<DiscoveredGame[]>([]) : api.discoverLauncherGames(),
+        (folders ? Promise.resolve(folders) : api.getDefaultScanPaths()).then((paths) =>
+          paths.length > 0 ? api.discoverGames(paths) : [],
+        ),
       ]);
 
       const failures: string[] = [];

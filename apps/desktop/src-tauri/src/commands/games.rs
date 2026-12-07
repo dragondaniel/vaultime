@@ -137,17 +137,37 @@ pub fn scan_game_assets(
     assets::scan_game_assets(&db, &asset_manager, &game_id)
 }
 
-/// Fetches a cover for every game that has none, on the player's request.
-/// Returns how many games got one, how many had no match and how many wait for
-/// the next run. Games without a match are skipped until `retry_missed` asks
-/// for them again.
+/// Looks up covers for games that have none and returns them to check.
+/// Nothing is saved. Games without a match are skipped until `retry_missed`
+/// asks for them again.
 #[tauri::command(async)]
-pub fn fetch_missing_covers(
+pub fn find_online_covers(
     db: State<'_, Arc<Database>>,
     asset_manager: State<'_, AssetManager>,
     retry_missed: bool,
-) -> Result<(u32, u32, u32), VaultimeError> {
-    assets::online::fetch_missing_covers(&db, &asset_manager, retry_missed)
+) -> Result<assets::online::CoverSearch, VaultimeError> {
+    assets::online::find_online_covers(&db, &asset_manager, retry_missed)
+}
+
+/// Saves a cover the player accepted. False if the game has an image by now.
+#[tauri::command(async)]
+pub fn apply_online_cover(
+    db: State<'_, Arc<Database>>,
+    asset_manager: State<'_, AssetManager>,
+    game_id: String,
+    image_url: String,
+) -> Result<bool, VaultimeError> {
+    assets::online::apply_online_cover(&db, &asset_manager, &game_id, &image_url)
+}
+
+/// Remembers a refused cover, so the game is not offered again.
+#[tauri::command]
+pub fn skip_online_cover(
+    db: State<'_, Arc<Database>>,
+    asset_manager: State<'_, AssetManager>,
+    game_id: String,
+) -> Result<(), VaultimeError> {
+    assets::online::skip_online_cover(&db, &asset_manager, &game_id)
 }
 
 #[tauri::command]

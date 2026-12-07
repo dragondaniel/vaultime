@@ -459,15 +459,45 @@ export async function scanGameAssets(gameId: string): Promise<GameAssetView[]> {
   return invoke<GameAssetView[]>("scan_game_assets", { gameId });
 }
 
-/**
- * Fetches a cover from the web for games that have none, up to a limit per run.
- * Returns how many got one, how many had no match, which later runs skip unless
- * `retryMissed`, and how many wait for the next run.
- */
-export async function fetchMissingCovers(
-  retryMissed = false,
-): Promise<[added: number, notFound: number, waiting: number]> {
-  return invoke<[number, number, number]>("fetch_missing_covers", { retryMissed });
+/** One cover the player can pick for a game. */
+export interface CoverOption {
+  /** What the match is called where it was found, to check it is the right game. */
+  matchedName: string;
+  source: string;
+  /** The full image, which is downloaded again when the player picks it. */
+  imageUrl: string;
+  /** How the cover will look, as a data URL. */
+  preview: string;
+}
+
+/** The covers found for a game, for the player to pick one or skip. */
+export interface CoverProposal {
+  gameId: string;
+  gameTitle: string;
+  options: CoverOption[];
+}
+
+export interface CoverSearch {
+  proposals: CoverProposal[];
+  /** Games searched without a match, which later searches skip unless retried. */
+  notFound: number;
+  /** Games that wait for the next search. */
+  waiting: number;
+}
+
+/** Looks up covers for games that have none. Nothing is saved until one is accepted. */
+export async function findOnlineCovers(retryMissed = false): Promise<CoverSearch> {
+  return invoke<CoverSearch>("find_online_covers", { retryMissed });
+}
+
+/** Saves an accepted cover. False if the game has an image by now. */
+export async function applyOnlineCover(gameId: string, imageUrl: string): Promise<boolean> {
+  return invoke<boolean>("apply_online_cover", { gameId, imageUrl });
+}
+
+/** Remembers a refused cover, so the game is not offered again. */
+export async function skipOnlineCover(gameId: string): Promise<void> {
+  return invoke<void>("skip_online_cover", { gameId });
 }
 
 export async function hasSteamgriddbKey(): Promise<boolean> {
@@ -842,14 +872,19 @@ export async function getDefaultScanPaths(): Promise<string[]> {
   return invoke<string[]>("get_default_scan_paths");
 }
 
-/** The game folders the player chose. Empty while they chose none. */
+/** The game folders the settings show: the ones the player saved, or else the default ones. */
 export async function getScanFolders(): Promise<string[]> {
   return invoke<string[]>("get_scan_folders");
 }
 
-/** Saves the chosen game folders and returns what was kept. An empty list brings back the defaults. */
+/** Saves the game folders, in place of the default ones, and returns what was kept. */
 export async function setScanFolders(folders: string[]): Promise<string[]> {
   return invoke<string[]>("set_scan_folders", { folders });
+}
+
+/** Brings back the default game folders and returns them. */
+export async function resetScanFolders(): Promise<string[]> {
+  return invoke<string[]>("reset_scan_folders");
 }
 
 /** The games the look at start found that are still new. */

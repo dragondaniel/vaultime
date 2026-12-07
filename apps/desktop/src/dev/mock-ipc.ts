@@ -659,7 +659,9 @@ mockIPC((cmd, payload) => {
     case "get_default_scan_paths":
       return ["C:/Games"];
     case "get_scan_folders":
-      return [];
+      return ["C:/Games"];
+    case "reset_scan_folders":
+      return ["C:/Games"];
     case "set_scan_folders":
       return Array.isArray(args.folders) ? args.folders : [];
     case "discover_games":
@@ -789,8 +791,12 @@ mockIPC((cmd, payload) => {
     }
     case "scan_game_assets":
       return gameAssets(String(args.gameId));
-    case "fetch_missing_covers":
-      return [0, 0, 0];
+    case "find_online_covers":
+      return { proposals: [], notFound: 0, waiting: 0 };
+    case "apply_online_cover":
+      return true;
+    case "skip_online_cover":
+      return null;
     case "has_steamgriddb_key":
       return false;
     case "set_steamgriddb_key":
